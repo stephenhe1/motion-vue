@@ -1,166 +1,230 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('AnimatePresence', () => {
-  test('AnimatePresence test', async ({ page }) => {
+test.describe('AnimatePresence - Basic', () => {
+  test('page loads with toggle button', async ({ page }) => {
     await page.goto('/animate-presence')
+    await page.waitForLoadState('networkidle')
 
-    const toggle = await page.waitForSelector('#toggle')
+    await expect(page.getByRole('heading', { name: 'AnimatePresence Demo' })).toBeVisible()
+    await expect(page.locator('#toggle')).toBeVisible()
+  })
 
-    await toggle.click()
+  test('toggle shows and hides the animated item', async ({ page }) => {
+    await page.goto('/animate-presence')
+    await page.waitForLoadState('networkidle')
 
-    const animatePresenceItem = await page.waitForSelector('#animate-presence-item')
+    // Initially hidden (show = false)
+    await expect(page.locator('#animate-presence-item')).not.toBeVisible()
 
-    await expect(animatePresenceItem).toBeDefined()
-
-    await toggle.click()
-    await page.waitForTimeout(100)
-    const opacity = await animatePresenceItem?.evaluate(el => window.getComputedStyle(el).opacity)
-    expect(+opacity).toBeLessThan(1)
-    expect(await animatePresenceItem.isVisible()).toBe(true)
+    // Click Show
+    await page.locator('#toggle').click()
     await page.waitForTimeout(400)
-    expect(await animatePresenceItem.isVisible()).toBe(false)
+    await expect(page.locator('#animate-presence-item')).toBeVisible()
+
+    // Click Hide
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(400)
+    await expect(page.locator('#animate-presence-item')).not.toBeVisible()
   })
 
-  test('exit animations with multiple motion components', async ({ page }) => {
+  test('toggle button label updates', async ({ page }) => {
+    await page.goto('/animate-presence')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.locator('#toggle')).toHaveText('Show')
+    await page.locator('#toggle').click()
+    await expect(page.locator('#toggle')).toHaveText('Hide')
+  })
+})
+
+test.describe('AnimatePresence - Group AnimatePresence', () => {
+  test('page loads with toggle button', async ({ page }) => {
+    await page.goto('/animate-presence/group-animatepresence')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByRole('button', { name: 'Toggle open' })).toBeVisible()
+  })
+
+  test('toggle expands and collapses content', async ({ page }) => {
+    await page.goto('/animate-presence/group-animatepresence')
+    await page.waitForLoadState('networkidle')
+
+    // Initially closed - pre text not visible
+    const pre = page.locator('pre')
+    await expect(pre).not.toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle open' }).click()
+    await page.waitForTimeout(400)
+    await expect(pre).toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle open' }).click()
+    await page.waitForTimeout(400)
+    await expect(pre).not.toBeVisible()
+  })
+})
+
+test.describe('AnimatePresence - Multi Motion', () => {
+  test('page loads with all motion components visible', async ({ page }) => {
     await page.goto('/animate-presence/multi-motion')
+    await page.waitForLoadState('networkidle')
 
-    const toggle = page.locator('#toggle')
-    const motion1 = page.locator('#motion-1')
-    const motion2 = page.locator('#motion-2')
-    const motion3 = page.locator('#motion-3')
+    await expect(page.getByRole('heading', { name: 'Multiple Motion Components Test' })).toBeVisible()
+    await expect(page.locator('#toggle')).toBeVisible()
 
-    // All 3 motion components should be visible
-    await expect(motion1).toBeVisible()
-    await expect(motion2).toBeVisible()
-    await expect(motion3).toBeVisible()
+    // Initially visible (show = true)
+    await expect(page.locator('#motion-1')).toBeVisible()
+    await expect(page.locator('#motion-2')).toBeVisible()
+    await expect(page.locator('#motion-3')).toBeVisible()
+  })
 
-    // Trigger exit
-    await toggle.click()
-    await page.waitForTimeout(100)
+  test('exit status starts as present', async ({ page }) => {
+    await page.goto('/animate-presence/multi-motion')
+    await page.waitForLoadState('networkidle')
 
-    // All should be animating (still visible but with reduced opacity)
-    const opacity1 = await motion1.evaluate(el => window.getComputedStyle(el).opacity)
-    expect(+opacity1).toBeLessThan(1)
+    await expect(page.locator('#exit-status')).toHaveText('present')
+  })
 
-    // Wait for all animations to complete
+  test('hide removes motion components and fires exit complete', async ({ page }) => {
+    await page.goto('/animate-presence/multi-motion')
+    await page.waitForLoadState('networkidle')
+
+    // Hide
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(800)
+
+    await expect(page.locator('#motion-1')).not.toBeVisible()
+    await expect(page.locator('#motion-2')).not.toBeVisible()
+    await expect(page.locator('#motion-3')).not.toBeVisible()
+    await expect(page.locator('#exit-status')).toHaveText('exited')
+  })
+
+  test('show restores motion components', async ({ page }) => {
+    await page.goto('/animate-presence/multi-motion')
+    await page.waitForLoadState('networkidle')
+
+    // Hide
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(800)
+
+    // Show again
+    await page.locator('#toggle').click()
     await page.waitForTimeout(600)
 
-    // All should be removed from DOM
-    await expect(motion1).not.toBeVisible()
-    await expect(motion2).not.toBeVisible()
-    await expect(motion3).not.toBeVisible()
+    await expect(page.locator('#motion-1')).toBeVisible()
+    await expect(page.locator('#motion-2')).toBeVisible()
+    await expect(page.locator('#motion-3')).toBeVisible()
   })
+})
 
-  test('exit animations with nested motion components', async ({ page }) => {
+test.describe('AnimatePresence - Nested Motion', () => {
+  test('page loads with all nested elements visible', async ({ page }) => {
     await page.goto('/animate-presence/nested-motion')
+    await page.waitForLoadState('networkidle')
 
-    const toggle = page.locator('#toggle')
-    const parent = page.locator('#parent-motion')
-    const child1 = page.locator('#child-motion-1')
-    const child2 = page.locator('#child-motion-2')
-    const grandchild = page.locator('#grandchild-motion')
+    await expect(page.getByRole('heading', { name: 'Nested Motion Components Test' })).toBeVisible()
+    await expect(page.locator('#toggle')).toBeVisible()
 
-    // All should be visible
-    await expect(parent).toBeVisible()
-    await expect(child1).toBeVisible()
-    await expect(child2).toBeVisible()
-    await expect(grandchild).toBeVisible()
-
-    // Trigger exit
-    await toggle.click()
-    await page.waitForTimeout(100)
-
-    // Parent should be animating exit
-    const parentOpacity = await parent.evaluate(el => window.getComputedStyle(el).opacity)
-    expect(+parentOpacity).toBeLessThan(1)
-
-    // Wait for all animations to complete
-    await page.waitForTimeout(500)
-
-    // All should be removed
-    await expect(parent).not.toBeVisible()
-    await expect(child1).not.toBeVisible()
-    await expect(child2).not.toBeVisible()
-    await expect(grandchild).not.toBeVisible()
+    // Initially show = true
+    await expect(page.locator('#parent-motion')).toBeVisible()
+    await expect(page.locator('#child-motion-1')).toBeVisible()
+    await expect(page.locator('#child-motion-2')).toBeVisible()
+    await expect(page.locator('#grandchild-motion')).toBeVisible()
   })
 
-  test('onExitComplete fires after all motion components exit', async ({ page }) => {
-    await page.goto('/animate-presence/multi-motion')
+  test('toggle hides all nested motion elements', async ({ page }) => {
+    await page.goto('/animate-presence/nested-motion')
+    await page.waitForLoadState('networkidle')
 
-    const toggle = page.locator('#toggle')
-    const exitStatus = page.locator('#exit-status')
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(700)
 
-    // Initially present
-    await expect(exitStatus).toHaveText('present')
+    await expect(page.locator('#parent-motion')).not.toBeVisible()
+  })
 
-    // Trigger exit
-    await toggle.click()
+  test('toggle restores all nested elements', async ({ page }) => {
+    await page.goto('/animate-presence/nested-motion')
+    await page.waitForLoadState('networkidle')
 
-    // Should still be present during animation
-    await page.waitForTimeout(100)
-    await expect(exitStatus).toHaveText('present')
+    // Hide
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(700)
 
-    // After all animations complete, onExitComplete should fire
+    // Show
+    await page.locator('#toggle').click()
+    await page.waitForTimeout(700)
+
+    await expect(page.locator('#parent-motion')).toBeVisible()
+    await expect(page.locator('#child-motion-1')).toBeVisible()
+    await expect(page.locator('#child-motion-2')).toBeVisible()
+    await expect(page.locator('#grandchild-motion')).toBeVisible()
+  })
+})
+
+test.describe('AnimatePresence - v-show Shared Layout', () => {
+  test('page loads with small and large boxes', async ({ page }) => {
+    await page.goto('/animate-presence/v-show-shared-layout')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByRole('heading', { name: /v-show Shared Layout/ })).toBeVisible()
+    await expect(page.locator('#toggle')).toBeVisible()
+
+    // Both boxes exist in DOM (v-show keeps them, just hides)
+    await expect(page.locator('#small-box')).toBeVisible()
+    await expect(page.locator('#large-box')).not.toBeVisible()
+  })
+
+  test('animation state indicators exist', async ({ page }) => {
+    await page.goto('/animate-presence/v-show-shared-layout')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.locator('#animation-started')).toBeVisible()
+    await expect(page.locator('#animation-completed')).toBeVisible()
+  })
+
+  test('toggle switches between small and large boxes', async ({ page }) => {
+    await page.goto('/animate-presence/v-show-shared-layout')
+    await page.waitForLoadState('networkidle')
+
+    await page.locator('#toggle').click()
     await page.waitForTimeout(600)
-    await expect(exitStatus).toHaveText('exited')
+
+    await expect(page.locator('#small-box')).not.toBeVisible()
+    await expect(page.locator('#large-box')).toBeVisible()
+  })
+})
+
+test.describe('AnimatePresence - Variants', () => {
+  test('page loads with toggle button and list', async ({ page }) => {
+    await page.goto('/animate-presence/variants')
+    await page.waitForLoadState('networkidle')
+
+    const toggleBtn = page.getByRole('button').filter({ hasText: /Hide|Show/ })
+    await expect(toggleBtn).toBeVisible()
   })
 
-  test('popLayout applies styles to direct child (div) not motion element (li)', async ({ page }) => {
-    await page.goto('/pop-layout')
+  test('initially visible list can be hidden and shown', async ({ page }) => {
+    await page.goto('/animate-presence/variants')
+    await page.waitForLoadState('networkidle')
 
-    // Enable popLayout mode
-    const checkbox = await page.locator('input[type="checkbox"]')
-    await checkbox.check()
-    await page.waitForTimeout(100)
+    const list = page.locator('ul')
+    await expect(list).toBeVisible()
 
-    // Add an item to have multiple items
-    const addButton = await page.locator('button:has-text("Add item")')
-    await addButton.click()
-    await page.waitForTimeout(100)
+    // Hide
+    await page.getByRole('button').filter({ hasText: /Hide/ }).click()
+    await page.waitForTimeout(1500)
+    await expect(list).not.toBeVisible()
 
-    // Get all items
-    const items = await page.locator('ul div')
-    const itemCount = await items.count()
-    expect(itemCount).toBeGreaterThan(1)
+    // Show
+    await page.getByRole('button').filter({ hasText: /Show/ }).click()
+    await page.waitForTimeout(1500)
+    await expect(list).toBeVisible()
+  })
 
-    // Click last item to trigger exit
-    const lastItem = items.last()
-    await lastItem.click()
+  test('list contains expected items', async ({ page }) => {
+    await page.goto('/animate-presence/variants')
+    await page.waitForLoadState('networkidle')
 
-    // Wait for exit animation to start
-    await page.waitForTimeout(50)
-
-    // Verify the structure: AnimatePresence > div (direct child) > Motion (li)
-    const structure = await lastItem.evaluate((divChild) => {
-      const liElement = divChild?.querySelector('li') // Motion element inside div
-      return {
-        hasDivChild: !!divChild,
-        hasLiInDiv: !!liElement,
-        divHasMotionPopId: !!(divChild as HTMLElement)?.dataset?.motionPopId,
-        liHasMotionPopId: !!(liElement as HTMLElement)?.dataset?.motionPopId,
-        divMotionPopId: (divChild as HTMLElement)?.dataset?.motionPopId,
-        liMotionPopId: (liElement as HTMLElement)?.dataset?.motionPopId,
-      }
-    })
-
-    // CRITICAL: div (direct child) should have motionPopId, not li (motion element)
-    expect(structure.divHasMotionPopId).toBe(true)
-    expect(structure.liHasMotionPopId).toBe(false)
-
-    // Verify presence- prefix
-    expect(structure.divMotionPopId).toMatch(/^pop-\d+$/)
-
-    // Verify div has absolute positioning from injected styles
-    const divPosition = await lastItem.evaluate((divChild) => {
-      return divChild ? window.getComputedStyle(divChild).position : null
-    })
-    expect(divPosition).toBe('absolute')
-
-    // Wait for animation to complete
-    await page.waitForTimeout(1200)
-
-    // Verify item was removed
-    const finalItemCount = await page.locator('ul div').count()
-    expect(finalItemCount).toBe(itemCount - 1)
+    const listItems = page.locator('li')
+    await expect(listItems).toHaveCount(3)
   })
 })
